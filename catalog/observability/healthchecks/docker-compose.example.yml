@@ -1,0 +1,97 @@
+# ── Healthchecks — cron & backup monitoring (dead-man's switch) ────────────
+# Your jobs ping a URL when they finish; if a ping doesn't arrive on schedule,
+# Healthchecks alerts you. The opposite of Uptime Kuma: it watches for SILENCE.
+# App + Postgres.
+#
+#   cp docker-compose.example.yml docker-compose.yml
+#   cp .env.example .env   &&   edit .env (generate SECRET_KEY + DB password!)
+#   docker compose up -d
+#   docker compose run --rm web /opt/healthchecks/manage.py createsuperuser
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: healthchecks-db
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: ${DB_NAME:-healthchecks}
+      POSTGRES_USER: ${DB_USER:-healthchecks}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - healthchecks-db:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-healthchecks} -d ${DB_NAME:-healthchecks}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: ${DB_MEM_LIMIT:-512m}
+    mem_reservation: 128m
+    pids_limit: 200
+
+  web:
+    image: healthchecks/healthchecks:${HC_VERSION:?set HC_VERSION in .env}
+    container_name: healthchecks
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Required. Generate with: openssl rand -hex 32
+      SECRET_KEY: ${HC_SECRET_KEY:?set HC_SECRET_KEY in .env}
+      DEBUG: "False"
+      # The public URL your check ping-URLs will use. MUST be correct.
+      SITE_ROOT: ${HC_SITE_ROOT:-http://localhost:8000}
+      ALLOWED_HOSTS: ${HC_ALLOWED_HOSTS:-localhost}
+      # Database
+      DB: postgres
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-healthchecks}
+      DB_USER: ${DB_USER:-healthchecks}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      # Notifications: Healthchecks supports many integrations configured in the
+      # UI (ntfy, webhooks, Telegram, email…). Email is optional — uncomment and
+      # fill these only if you want email alerts:
+      # DEFAULT_FROM_EMAIL: healthchecks@example.com
+      # EMAIL_HOST: smtp.example.com
+      # EMAIL_PORT: "587"
+      # EMAIL_HOST_USER: user
+      # EMAIL_HOST_PASSWORD: ${HC_EMAIL_PASSWORD}
+    ports:
+      #   127.0.0.1 → host-only behind proxy (hardening 09); 0.0.0.0 → LAN (07)
+      - "${LISTEN_ADDR:-0.0.0.0}:${HC_PORT:-8000}:8000"
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      # Image is Python-based; use python rather than assume wget/curl exist.
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    mem_limit: ${HC_MEM_LIMIT:-512m}
+    mem_reservation: 128m
+    pids_limit: 200
+
+networks:
+  frontend:
+  backend:
+    internal: true   # DB has no route to the internet
+
+volumes:
+  healthchecks-db:
