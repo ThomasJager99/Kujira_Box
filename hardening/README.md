@@ -89,7 +89,7 @@ lives in the compose file.
 
 19. [Running untrusted code in micro-VMs: Docker Sandboxes](19-docker-sandboxes/) — give risky code its own kernel; the real answer to the docker-socket problem (#08).
 
-
+20. [Pinning images by digest](20-pin-by-digest/) — tags are mutable, @sha256 digests aren't: freeze the exact bytes you run.
 
 ## Using these
 
