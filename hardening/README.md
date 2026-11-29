@@ -51,45 +51,36 @@ lives in the compose file.
 
 ## Entries
 
-1. [Threat model & baseline hardening](01-threat-model/) — is a container a security boundary? + the first round of defense, as one copy-paste block.
+### 🧱 Container isolation
+- [01 — Threat model & baseline](01-threat-model/)
+- [02 — Drop root](container-isolation/02-drop-root/)
+- [03 — Drop capabilities](container-isolation/03-capabilities/)
+- [04 — Read-only rootfs](container-isolation/04-read-only-rootfs/)
+- [05 — Resource limits](container-isolation/05-resource-limits/)
+- [12 — Rootless Docker](container-isolation/12-rootless-docker/)
+- [13 — Podman](container-isolation/13-podman/)
 
-2. [Drop root](02-drop-root/) — run containers as a non-root user; the single highest-value line in the baseline block.
+### 🌐 Network & access
+- [06 — Network segmentation](network-and-access/06-network-segmentation/)
+- [07 — The Docker/UFW trap](network-and-access/07-docker-ufw-trap/)
+- [08 — The Docker socket](network-and-access/08-docker-socket/)
+- [09 — Reverse proxy + TLS](network-and-access/09-reverse-proxy-tls/)
+- [10 — Forward auth / SSO](network-and-access/10-forward-auth-sso/)
+- [11 — fail2ban / CrowdSec](network-and-access/11-fail2ban-crowdsec/)
 
-3. [Capabilities](03-capabilities/) — `cap_drop: [ALL]` + selective add-back + `no-new-privileges`: strip root's leftover superpowers.
+### 📦 Supply chain
+- [14 — Secrets](supply-chain/14-secrets/)
+- [15 — Image provenance](supply-chain/15-image-provenance/)
+- [16 — Scanning images with Docker Scout](supply-chain/16-docker-scout/)
+- [17 — A second opinion with Grype](supply-chain/17-grype/)
+- [18 — SBOMs with Syft](supply-chain/18-syft/)
+- [20 — Pinning images by digest](supply-chain/20-pin-by-digest/)
+- [21 — Verifying & signing images with cosign](supply-chain/21-cosign/)
 
-4. [Read-only rootfs + tmpfs](04-read-only-rootfs/) — freeze the container's filesystem; hand back only the scratch paths it needs.
+### 🧪 Sandboxing
+- [19 — Micro-VMs: Docker Sandboxes](sandboxing/19-docker-sandboxes/)
 
-5. [Resource & PID limits](05-resource-limits/) — stop one container starving the host: `mem_limit` / `cpus` / `pids_limit`.
 
-6. [Network segmentation](06-network-segmentation/) — `internal: true` backends with no egress: cut off exfiltration and phone-home.
-
-7. [Host firewall & the Docker-bypasses-UFW trap](07-docker-ufw-trap/) — why `ufw status` lies about published container ports, and the three fixes.
-
-8. [The Docker socket is root](08-docker-socket/) — why mounting docker.sock = handing over the host, and the socket-proxy that fixes it.
-
-9. [Reverse proxy + TLS in front of everything](09-reverse-proxy-tls/) — one hardened front door instead of a dozen exposed app ports.
-
-10. [Forward-auth / SSO in front of everything](10-forward-auth-sso/) — one login layer that gates requests before they reach the app.
-
-11. [Blocking brute-force: fail2ban & CrowdSec](11-fail2ban-crowdsec/) — watch logs, ban the IPs that keep knocking.
-
-12. [Rootless Docker](12-rootless-docker/) — run the daemon as a normal user so an escape lands unprivileged, not on host root.
-
-13. [Podman: rootless & daemonless by default](13-podman/) — the engine that starts where hardened Docker ends up.
-
-14. [Secrets: beyond the plaintext .env](14-secrets/) — where a plaintext .env leaks, and the ladder up (Docker secrets → SOPS+age → secrets manager).
-
-15. [Image provenance: do you trust this image?](15-image-provenance/) — who made it, from what, and how — the check before you pull.
-
-16. [Docker Scout: the scanner already on your machine](16-docker-scout/) — a second-opinion CVE scanner built into the Docker CLI, with concrete base-image upgrade advice.
-
-17. [A second opinion with Grype](17-grype/) — run an independent CVE scanner (different database) and see where it disagrees with Scout; the one built for CI gating.
-
-18. [Know what's inside: SBOMs with Syft](18-syft/) — generate a machine-readable ingredient list of an image; the foundation for fast scanning and incident response.
-
-19. [Running untrusted code in micro-VMs: Docker Sandboxes](19-docker-sandboxes/) — give risky code its own kernel; the real answer to the docker-socket problem (#08).
-
-20. [Pinning images by digest](20-pin-by-digest/) — tags are mutable, @sha256 digests aren't: freeze the exact bytes you run.
 
 ## Using these
 
