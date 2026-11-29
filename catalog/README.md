@@ -153,6 +153,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Stalwart Mail](infra/stalwart/) — modern all-in-one mail server (SMTP/IMAP/JMAP)
 - [Infisical](infra/infisical/) — self-hosted secrets management for apps & infrastructure
 - [Garage](infra/garage/) — lightweight self-hosted S3-compatible object storage (backups, CI artifacts, Terraform state)
+- [wg-easy](infra/wg-easy/) — self-hosted WireGuard VPN server with a web UI
 
 ### [Observability](observability/)
 - [Glances](observability/glances/) — live system resource monitor
