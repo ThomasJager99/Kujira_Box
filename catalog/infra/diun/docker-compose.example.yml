@@ -1,0 +1,62 @@
+# ── Diun — Docker Image Update Notifier ─────────────────────────────────────
+# Watches the images your containers run and notifies you (ntfy, etc.) when a
+# newer one is published. It NOTIFIES — it does not auto-update (that's your
+# call, deliberately). Headless: no web UI.
+#
+#   cp docker-compose.example.yml docker-compose.yml
+#   cp .env.example .env   &&   edit .env (set your ntfy topic)
+#   docker compose up -d
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  diun:
+    image: crazymax/diun:${DIUN_VERSION:?set DIUN_VERSION in .env}
+    container_name: diun
+    command: serve
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      LOG_LEVEL: info
+      # Check schedule (cron). Built-in — no external cron needed.
+      DIUN_WATCH_SCHEDULE: ${DIUN_WATCH_SCHEDULE:-0 */6 * * *}
+      DIUN_WATCH_WORKERS: ${DIUN_WATCH_WORKERS:-10}
+      DIUN_WATCH_FIRSTCHECKNOTIF: "false"
+      # Docker provider: watch running containers. WATCHBYDEFAULT=true watches
+      # ALL of them; set false to watch only containers labelled diun.enable=true.
+      DIUN_PROVIDERS_DOCKER: "true"
+      DIUN_PROVIDERS_DOCKER_WATCHBYDEFAULT: ${DIUN_WATCHBYDEFAULT:-true}
+      # Notify via ntfy (you already run it). Topic is required.
+      DIUN_NOTIF_NTFY_ENDPOINT: ${DIUN_NTFY_ENDPOINT:-https://ntfy.sh}
+      DIUN_NOTIF_NTFY_TOPIC: ${DIUN_NTFY_TOPIC:?set DIUN_NTFY_TOPIC in .env}
+      DIUN_NOTIF_NTFY_TOKEN: ${DIUN_NTFY_TOKEN:-}
+      DIUN_NOTIF_NTFY_PRIORITY: "3"
+
+    volumes:
+      # bbolt DB of seen image manifests (so you're only told about NEW updates).
+      - diun-data:/data
+      # Docker socket — Diun only READS (lists images/containers), so mount it
+      # READ-ONLY. See hardening 08: better still, front it with a socket-proxy
+      # (tecnativa/docker-socket-proxy) and point DIUN_PROVIDERS_DOCKER_ENDPOINT
+      # at the proxy instead of giving Diun the raw socket.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+    # No ports: Diun has no web UI, it's a background notifier.
+    # No healthcheck: nothing to probe over HTTP; `restart` keeps it alive.
+
+    # ── Resource limits ──────────────────────────────────────────────────────
+    mem_limit: ${DIUN_MEM_LIMIT:-128m}
+    mem_reservation: 32m
+    cpus: ${DIUN_CPUS:-0.5}
+    pids_limit: 100
+
+volumes:
+  diun-data:
