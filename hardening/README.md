@@ -76,6 +76,7 @@ lives in the compose file.
 - [18 — SBOMs with Syft](supply-chain/18-syft/)
 - [20 — Pinning images by digest](supply-chain/20-pin-by-digest/)
 - [21 — Verifying & signing images with cosign](supply-chain/21-cosign/)
+- [22 — Build provenance & SLSA](supply-chain/22-build-provenance/)
 
 ### 🧪 Sandboxing
 - [19 — Micro-VMs: Docker Sandboxes](sandboxing/19-docker-sandboxes/)
