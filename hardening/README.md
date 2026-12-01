@@ -52,34 +52,35 @@ lives in the compose file.
 ## Entries
 
 ### 🧱 Container isolation
-- [01 — Threat model & baseline](01-threat-model/)
-- [02 — Drop root](container-isolation/02-drop-root/)
-- [03 — Drop capabilities](container-isolation/03-capabilities/)
-- [04 — Read-only rootfs](container-isolation/04-read-only-rootfs/)
-- [05 — Resource limits](container-isolation/05-resource-limits/)
-- [12 — Rootless Docker](container-isolation/12-rootless-docker/)
-- [13 — Podman](container-isolation/13-podman/)
+- [01 - Threat model & baseline](01-threat-model/)
+- [02 - Drop root](container-isolation/02-drop-root/)
+- [03 - Drop capabilities](container-isolation/03-capabilities/)
+- [04 - Read-only rootfs](container-isolation/04-read-only-rootfs/)
+- [05 - Resource limits](container-isolation/05-resource-limits/)
+- [12 - Rootless Docker](container-isolation/12-rootless-docker/)
+- [13 - Podman](container-isolation/13-podman/)
 
 ### 🌐 Network & access
-- [06 — Network segmentation](network-and-access/06-network-segmentation/)
-- [07 — The Docker/UFW trap](network-and-access/07-docker-ufw-trap/)
-- [08 — The Docker socket](network-and-access/08-docker-socket/)
-- [09 — Reverse proxy + TLS](network-and-access/09-reverse-proxy-tls/)
-- [10 — Forward auth / SSO](network-and-access/10-forward-auth-sso/)
-- [11 — fail2ban / CrowdSec](network-and-access/11-fail2ban-crowdsec/)
+- [06 - Network segmentation](network-and-access/06-network-segmentation/)
+- [07 - The Docker/UFW trap](network-and-access/07-docker-ufw-trap/)
+- [08 - The Docker socket](network-and-access/08-docker-socket/)
+- [09 - Reverse proxy + TLS](network-and-access/09-reverse-proxy-tls/)
+- [10 - Forward auth / SSO](network-and-access/10-forward-auth-sso/)
+- [11 - fail2ban / CrowdSec](network-and-access/11-fail2ban-crowdsec/)
 
 ### 📦 Supply chain
-- [14 — Secrets](supply-chain/14-secrets/)
-- [15 — Image provenance](supply-chain/15-image-provenance/)
-- [16 — Scanning images with Docker Scout](supply-chain/16-docker-scout/)
-- [17 — A second opinion with Grype](supply-chain/17-grype/)
-- [18 — SBOMs with Syft](supply-chain/18-syft/)
-- [20 — Pinning images by digest](supply-chain/20-pin-by-digest/)
-- [21 — Verifying & signing images with cosign](supply-chain/21-cosign/)
-- [22 — Build provenance & SLSA](supply-chain/22-build-provenance/)
+- [14 - Secrets](supply-chain/14-secrets/)
+- [15 - Image provenance](supply-chain/15-image-provenance/)
+- [16 - Scanning images with Docker Scout](supply-chain/16-docker-scout/)
+- [17 - A second opinion with Grype](supply-chain/17-grype/)
+- [18 - SBOMs with Syft](supply-chain/18-syft/)
+- [20 - Pinning images by digest](supply-chain/20-pin-by-digest/)
+- [21 - Verifying & signing images with cosign](supply-chain/21-cosign/)
+- [22 - Build provenance & SLSA](supply-chain/22-build-provenance/)
+- [23 - Image Forensics (history & dive)](supply-chain/23-docker-history-dive/) — read an image's layers; catch secrets a later RM didn't remove
 
 ### 🧪 Sandboxing
-- [19 — Micro-VMs: Docker Sandboxes](sandboxing/19-docker-sandboxes/)
+- [19 - Micro-VMs: Docker Sandboxes](sandboxing/19-docker-sandboxes/)
 
 
 
