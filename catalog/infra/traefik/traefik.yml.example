@@ -1,0 +1,64 @@
+# Traefik STATIC configuration — read once at startup.
+# Matches image traefik:v3.8.0. Copy to traefik.yml and edit the e-mail below.
+#
+# IMPORTANT: Traefik does NOT expand ${ENV_VARS} inside this static file.
+# Every value here must be a literal. (Env expansion only works in CLI flags
+# and in the dynamic/label providers.)
+
+global:
+  checkNewVersion: true
+  sendAnonymousStatistics: false
+
+# Internal ping endpoint used by the container healthcheck.
+ping: {}
+
+# Dashboard + API. insecure:true serves it on :8080 with NO authentication —
+# which is acceptable ONLY because compose binds :8080 to 127.0.0.1. To expose
+# the dashboard, set insecure:false and route it through a secured router with
+# forward-auth (hardening/10).
+api:
+  dashboard: true
+  insecure: true
+
+log:
+  level: INFO          # switch to DEBUG while troubleshooting, then back
+  format: json
+
+accessLog:
+  format: json
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https     # force HTTP -> HTTPS for every route (hardening/09)
+  websecure:
+    address: ":443"
+    http:
+      tls:
+        certResolver: letsencrypt
+
+providers:
+  docker:
+    exposedByDefault: false   # a container is ignored unless it sets traefik.enable=true
+    network: proxy
+    # endpoint: "tcp://socket-proxy:2375"   # uncomment when using the socket-proxy
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: "you@example.com"          # <-- EDIT: real address; LE sends expiry mail
+      storage: /acme.json
+      httpChallenge:
+        entryPoint: web
+      # Test against the staging CA first to avoid rate limits, then remove:
+      # caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+      #
+      # For wildcard (*.example.com) certs use a dnsChallenge instead — it is
+      # provider-specific and needs an API token for your DNS host.
