@@ -155,6 +155,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Garage](infra/garage/) — lightweight self-hosted S3-compatible object storage (backups, CI artifacts, Terraform state)
 - [wg-easy](infra/wg-easy/) — self-hosted WireGuard VPN server with a web UI
 - [Diun](infra/diun/) — Docker Image Update Notifier: pings you (ntfy) when your images have updates
+- [Traefik](infra/traefik/) — cloud-native reverse proxy; auto-discovers Docker services, automatic Let's Encrypt TLS
 
 ### [Observability](observability/)
 - [Glances](observability/glances/) — live system resource monitor
