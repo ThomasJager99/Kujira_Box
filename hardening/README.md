@@ -77,7 +77,7 @@ lives in the compose file.
 - [20 - Pinning images by digest](supply-chain/20-pin-by-digest/)
 - [21 - Verifying & signing images with cosign](supply-chain/21-cosign/)
 - [22 - Build provenance & SLSA](supply-chain/22-build-provenance/)
-- [23 - Image Forensics (history & dive)](supply-chain/23-docker-history-dive/) — read an image's layers; catch secrets a later RM didn't remove
+- [23 - Image Forensics (history & dive)](supply-chain/23-docker-history-dive/)
 
 ### 🧪 Sandboxing
 - [19 - Micro-VMs: Docker Sandboxes](sandboxing/19-docker-sandboxes/)
