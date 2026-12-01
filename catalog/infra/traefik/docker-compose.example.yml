@@ -1,0 +1,110 @@
+# Traefik — modern cloud-native reverse proxy & load balancer.
+# Auto-discovers Docker services via container labels, terminates TLS,
+# and solves Let's Encrypt certificates on its own.
+# Pinned image: traefik:v3.8.0
+#
+# This container IS the edge. It owns :80/:443 and watches the Docker socket
+# to build routes dynamically. That socket mount is the single biggest risk
+# in this file — read the README and hardening/08 before exposing anything.
+
+name: traefik
+
+x-logging: &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  traefik:
+    image: traefik:v3.8.0
+    container_name: traefik
+    restart: unless-stopped
+    <<: *default-logging
+
+    # --- Level 1 hardening: always on ------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    mem_reservation: 128m
+    cpus: 1.0
+    pids_limit: 100
+
+    # --- Level 2: drop every capability, keep only the one that binds
+    #     the privileged ports :80 / :443 ----------------------------------
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+
+    ports:
+      # Public entrypoints. These SHOULD be LAN/WAN-reachable — that is the job
+      # of a reverse proxy. Firewall the host; see the .env note on LISTEN_ADDR.
+      - "${LISTEN_ADDR:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${LISTEN_ADDR:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+      # Dashboard / API — pinned to the host loopback. NEVER expose this to a LAN.
+      - "127.0.0.1:${DASHBOARD_PORT:-8080}:8080"
+
+    volumes:
+      # Static configuration, read once at startup (read-only to the container).
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      # Dynamic configuration (middlewares, TLS options). Create the dir first:
+      #   mkdir -p dynamic
+      - ./dynamic:/etc/traefik/dynamic:ro
+      # ACME / Let's Encrypt cert store. Create it locked down BEFORE first start:
+      #   touch acme.json && chmod 600 acme.json
+      - ./acme.json:/acme.json
+      # Docker provider. READ-ONLY. This is the risk — see hardening/08 and the
+      # commented socket-proxy block below, which is the hardened alternative.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+    networks:
+      - proxy
+
+    healthcheck:
+      # Traefik's own subcommand hits the internal ping entrypoint (enabled in
+      # traefik.yml). No extra tools needed in the image.
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    # --- Level 3 (commented): read-only root filesystem -------------------
+    # Traefik can run fully read-only; it only writes acme.json (mounted) + /tmp.
+    # read_only: true
+    # tmpfs:
+    #   - /tmp
+
+# --- Level 3 (commented): Docker socket proxy -------------------------------
+# Instead of handing Traefik the raw socket, put a read-only API filter in
+# front of it. Then set the Docker provider endpoint to tcp://socket-proxy:2375
+# in traefik.yml and REMOVE the docker.sock mount from the traefik service.
+#
+#  socket-proxy:
+#    image: tecnativa/docker-socket-proxy:0.3.0
+#    container_name: traefik-socket-proxy
+#    restart: unless-stopped
+#    environment:
+#      CONTAINERS: 1      # allow reading the container list (needed for routing)
+#      NETWORKS: 1
+#      SERVICES: 1
+#      TASKS: 1
+#      POST: 0            # deny every write/mutating call
+#    security_opt:
+#      - no-new-privileges:true
+#    volumes:
+#      - /var/run/docker.sock:/var/run/docker.sock:ro
+#    networks:
+#      - socket
+# ----------------------------------------------------------------------------
+
+networks:
+  proxy:
+    name: proxy
+    # The shared edge network. Other stacks join it to be discovered:
+    #   services: { app: { networks: [proxy], labels: ["traefik.enable=true", ...] } }
+    #   networks: { proxy: { external: true } }
+  # socket:
+  #   internal: true
