@@ -1,0 +1,38 @@
+# Caddyfile — declarative reverse proxy with automatic HTTPS.
+# Copy to `Caddyfile`. One site block per hostname. Caddy fetches and renews
+# the TLS certificate for every hostname it sees — no ACME config required.
+
+# --- Global options -------------------------------------------------------
+{
+	email you@example.com          # <-- EDIT: Let's Encrypt account / expiry mail
+	admin 127.0.0.1:2019           # admin API — keep it on loopback
+	# Test against staging first to avoid rate limits, then comment out:
+	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+# --- A reverse-proxied app on the shared `proxy` network ------------------
+app.example.com {
+	reverse_proxy whoami:80        # reach the backend container by name
+	encode zstd gzip
+
+	header {
+		# Sane security headers for everything this site serves.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    nosniff
+		X-Frame-Options           DENY
+		Referrer-Policy           strict-origin-when-cross-origin
+		-Server                   # don't advertise the server software
+	}
+}
+
+# --- Serve static files (uncomment the /srv mount in compose) -------------
+# files.example.com {
+# 	root * /srv
+# 	file_server browse
+# }
+
+# --- Local testing without public DNS -------------------------------------
+# Caddy serves this over plain HTTP, no cert needed:
+# http://localhost {
+# 	respond "Caddy is up"
+# }
