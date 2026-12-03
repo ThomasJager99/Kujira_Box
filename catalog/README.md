@@ -157,6 +157,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Diun](infra/diun/) — Docker Image Update Notifier: pings you (ntfy) when your images have updates
 - [Traefik](infra/traefik/) — cloud-native reverse proxy; auto-discovers Docker services, automatic Let's Encrypt TLS
 - [Caddy](infra/caddy/) — reverse proxy & web server with zero-config automatic HTTPS and HTTP/3
+- [Keycloak](infra/keycloak/) — identity & access management (OIDC/OAuth2/SAML) for single sign-on
 
 ### [Observability](observability/)
 - [Glances](observability/glances/) — live system resource monitor
