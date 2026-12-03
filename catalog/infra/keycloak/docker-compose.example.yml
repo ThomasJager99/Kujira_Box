@@ -1,0 +1,116 @@
+# Keycloak — open-source identity & access management (IdP).
+# Central login for every other app: OpenID Connect, OAuth2 and SAML, with
+# realms, users, groups, roles, MFA and social/LDAP federation.
+# Pinned image: quay.io/keycloak/keycloak:26.8.2  +  postgres:16-alpine
+#
+# Production topology: Keycloak on a PostgreSQL database, TLS terminated at a
+# reverse proxy (see the Traefik / Caddy packages), DB on an internal network
+# with no route to the outside world.
+
+name: keycloak
+
+x-logging: &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: keycloak
+    restart: unless-stopped
+    <<: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: start          # production mode. Use `start-dev` ONLY for throwaway tests.
+
+    # --- Level 1 hardening: always on ------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    mem_reservation: 512m
+    cpus: 2.0
+    pids_limit: 200
+
+    environment:
+      # --- Database ---
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
+      KC_DB_USERNAME: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+      # --- First-boot admin ---
+      # Creates the master-realm admin ONCE. After you log in and make a proper
+      # admin user, delete these two lines from .env and `up -d` again.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set in .env}
+
+      # --- Hostname / proxy (Keycloak 26 hostname v2) ---
+      # Full public URL Keycloak is served on, e.g. https://sso.example.com
+      KC_HOSTNAME: ${KC_HOSTNAME:?set KC_HOSTNAME in .env}
+      KC_HTTP_ENABLED: "true"          # TLS is terminated at the proxy, not in here
+      KC_PROXY_HEADERS: xforwarded     # trust X-Forwarded-* — ONLY behind your own proxy
+      KC_HEALTH_ENABLED: "true"        # exposes /health/ready on the mgmt port :9000
+      KC_METRICS_ENABLED: "true"       # /metrics on :9000 (scrape it — observability track)
+
+    ports:
+      # Behind a reverse proxy you normally DROP this line entirely — the proxy
+      # reaches Keycloak on the `proxy` network. Published host-only here so you
+      # can complete first-run setup before the proxy is wired up.
+      - "${LISTEN_ADDR:-127.0.0.1}:${KC_PORT:-8080}:8080"
+
+    networks:
+      - proxy
+      - backend
+
+    # NOTE: no healthcheck block. The Keycloak image is distroless (no shell, no
+    # curl/wget), so an in-container check is impractical. Health is published at
+    #   http://<host>:9000/health/ready
+    # Check it from outside with Gatus / Uptime-Kuma (see the observability track).
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: keycloak-db
+    restart: unless-stopped
+    <<: *default-logging
+
+    # --- Level 1 hardening ---
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    mem_reservation: 256m
+    cpus: 1.0
+    pids_limit: 150
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+
+    volumes:
+      - keycloak-db:/var/lib/postgresql/data
+
+    networks:
+      - backend        # DB is NOT on the proxy network — unreachable from the edge
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  keycloak-db:
+
+networks:
+  proxy:
+    external: true     # shared with Traefik/Caddy. Create it once:
+    #                    docker network create proxy
+    # Running Keycloak ALONE (no proxy stack)? Either run that command, or
+    # delete this `external: true` and the `- proxy` line above.
+  backend:
+    internal: true     # no gateway, no outbound route — DB isolation (hardening/06)
