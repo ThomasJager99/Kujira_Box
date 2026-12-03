@@ -82,6 +82,7 @@ lives in the compose file.
 ### 🧪 Sandboxing
 - [19 - Micro-VMs: Docker Sandboxes](sandboxing/19-docker-sandboxes/)
 - [24 - gVisor](sandboxing/24-gvisor-runtime/)
+- [25 - Kata Containers](sandboxing/25-kata-containers/)
 
 
 ## Using these
