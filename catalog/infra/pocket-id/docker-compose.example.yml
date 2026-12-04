@@ -1,0 +1,70 @@
+# Pocket ID — a dead-simple OIDC provider that logs people in with PASSKEYS only.
+# No passwords at all: every user authenticates with a WebAuthn passkey
+# (Touch ID / Face ID / a hardware key / the phone). It is the lightweight
+# counterpart to Keycloak — one small container, SQLite, minutes to set up.
+# Pinned image: ghcr.io/pocket-id/pocket-id:v2.19.3  (pin the v2 MAJOR — see README)
+
+name: pocket-id
+
+x-logging: &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  pocket-id:
+    image: ghcr.io/pocket-id/pocket-id:v2.19.3
+    container_name: pocket-id
+    restart: unless-stopped
+    <<: *default-logging
+
+    # --- Level 1 hardening: always on ------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: 1.0
+    pids_limit: 100
+
+    environment:
+      # PUBLIC https URL — this is the WebAuthn "relying party" domain. Passkeys
+      # are BOUND to it: if APP_URL doesn't exactly match the URL in the browser,
+      # every passkey silently fails to register/verify. Must be HTTPS.
+      APP_URL: ${APP_URL:?set APP_URL in .env, e.g. https://id.example.com}
+      TRUST_PROXY: "true"            # honour X-Forwarded-* from your reverse proxy
+      # ENCRYPTION_KEY is generated into the data dir on first boot and kept there.
+
+    ports:
+      # Behind a proxy you normally drop this — the proxy reaches :1411 on the
+      # proxy network. Host-only here for first-run before the proxy is wired.
+      - "${LISTEN_ADDR:-127.0.0.1}:${POCKET_ID_PORT:-1411}:1411"
+
+    volumes:
+      - pocket-id-data:/app/data     # SQLite DB + keys — the only backup target
+
+    networks:
+      - proxy
+
+    healthcheck:
+      # Pocket ID ships a healthcheck subcommand in its own binary.
+      test: ["CMD", "/app/pocket-id", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    # --- Level 3 (commented): read-only rootfs ----------------------------
+    # read_only: true
+    # tmpfs:
+    #   - /tmp
+
+volumes:
+  pocket-id-data:
+
+networks:
+  proxy:
+    external: true     # shared with Traefik/Caddy. Create once: docker network create proxy
+    # Running Pocket ID alone? Run that command, or drop this external line +
+    # the `- proxy` above and publish :1411 behind your own TLS somehow.
