@@ -1,0 +1,58 @@
+# Headscale — a self-hosted, open-source implementation of the Tailscale
+# coordination server. Run your OWN control plane for a WireGuard mesh: the
+# official Tailscale clients connect to your Headscale instead of Tailscale's
+# cloud, and your devices form an encrypted peer-to-peer network you fully own.
+# Pinned image: headscale/headscale:v0.29.8
+
+name: headscale
+
+x-logging: &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  headscale:
+    image: headscale/headscale:v0.29.8
+    container_name: headscale
+    restart: unless-stopped
+    <<: *default-logging
+    command: serve
+
+    # --- Level 1 hardening: always on ------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: 1.0
+    pids_limit: 100
+
+    ports:
+      # Coordination/HTTP API. Clients reach this via your reverse proxy on 443;
+      # published host-only here for the proxy to sit in front of. See config.yaml
+      # server_url — THAT public URL is what the clients are told to use.
+      - "${LISTEN_ADDR:-127.0.0.1}:${HEADSCALE_PORT:-8080}:8080"
+      # Prometheus metrics (host-only).
+      - "127.0.0.1:${METRICS_PORT:-9090}:9090"
+
+    volumes:
+      - ./config/config.yaml:/etc/headscale/config.yaml:ro
+      - headscale-data:/var/lib/headscale     # SQLite DB + keys — back this up
+      - headscale-run:/var/run/headscale       # control socket for the CLI
+
+    networks:
+      - proxy
+
+    # NOTE: no healthcheck block — the headscale image is distroless (no shell,
+    # no wget/curl). Health is at <server_url>/health; watch it externally with
+    # Gatus / Uptime-Kuma (the observability track).
+
+volumes:
+  headscale-data:
+  headscale-run:
+
+networks:
+  proxy:
+    external: true     # shared with Traefik/Caddy. Create once: docker network create proxy
