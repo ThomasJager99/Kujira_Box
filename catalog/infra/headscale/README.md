@@ -12,6 +12,15 @@ coordination server and the keys.
 - **Ports:** `8080` (coordination/API, host-only behind proxy), `9090` (metrics)
 - **Files:** compose + `config/config.yaml` + `.env` + README
 
+
+<p align="center">
+  <img src="../../../assets/logos/headscale.svg" width="180">
+</p>
+
+<br>
+
+
+
 ---
 
 ## Why run it
