@@ -52,6 +52,7 @@ lives in the compose file.
 ## Entries
 
 ### 🧱 Container isolation
+
 - [01 - Threat model & baseline](01-threat-model/)
 - [02 - Drop root](container-isolation/02-drop-root/)
 - [03 - Drop capabilities](container-isolation/03-capabilities/)
@@ -61,6 +62,7 @@ lives in the compose file.
 - [13 - Podman](container-isolation/13-podman/)
 
 ### 🌐 Network & access
+
 - [06 - Network segmentation](network-and-access/06-network-segmentation/)
 - [07 - The Docker/UFW trap](network-and-access/07-docker-ufw-trap/)
 - [08 - The Docker socket](network-and-access/08-docker-socket/)
@@ -69,6 +71,7 @@ lives in the compose file.
 - [11 - fail2ban / CrowdSec](network-and-access/11-fail2ban-crowdsec/)
 
 ### 📦 Supply chain
+
 - [14 - Secrets](supply-chain/14-secrets/)
 - [15 - Image provenance](supply-chain/15-image-provenance/)
 - [16 - Scanning images with Docker Scout](supply-chain/16-docker-scout/)
@@ -80,10 +83,16 @@ lives in the compose file.
 - [23 - Image Forensics (history & dive)](supply-chain/23-docker-history-dive/)
 
 ### 🧪 Sandboxing
+
 - [19 - Micro-VMs: Docker Sandboxes](sandboxing/19-docker-sandboxes/)
 - [24 - gVisor](sandboxing/24-gvisor-runtime/)
 - [25 - Kata Containers](sandboxing/25-kata-containers/)
 - [26 - Firecracker](sandboxing/26-firecracker/)
+
+
+### 🚨 Runtime Security
+
+- [27 - Falco](runtime-security/27-falco/)
 
 
 ## Using these
