@@ -1,0 +1,56 @@
+# Headscale config — trimmed to the essentials. Copy to config/config.yaml.
+# Full reference: https://github.com/juanfont/headscale (config-example.yaml)
+
+# PUBLIC URL your Tailscale clients are told to connect to. This is baked into
+# every client's config — it must be the HTTPS address your reverse proxy serves.
+server_url: https://headscale.example.com
+
+# Headscale itself listens plain HTTP here; the reverse proxy terminates TLS.
+listen_addr: 0.0.0.0:8080
+metrics_listen_addr: 127.0.0.1:9090
+
+# gRPC is only needed for remote `headscale` CLI over the network — off by default.
+grpc_listen_addr: 127.0.0.1:50443
+grpc_allow_insecure: false
+
+# Noise protocol key (client<->server). Auto-generated on first start.
+noise:
+  private_key_path: /var/lib/headscale/noise_private.key
+
+# IP ranges handed out to nodes on the mesh (Tailscale defaults).
+prefixes:
+  v4: 100.64.0.0/10
+  v6: fd7a:115c:a1e0::/48
+  allocation: sequential
+
+# Derp = the relay servers for NAT traversal. Use Tailscale's public DERP map
+# so clients can hole-punch / relay without you hosting a relay.
+derp:
+  server:
+    enabled: false
+  urls:
+    - https://controlplane.tailscale.com/derpmap/default
+  auto_update_enabled: true
+  update_frequency: 24h
+
+database:
+  type: sqlite
+  sqlite:
+    path: /var/lib/headscale/db.sqlite
+
+# Expiry of a node's pre-auth key / session.
+ephemeral_node_inactivity_timeout: 30m
+
+# MagicDNS — gives nodes names like host.tailnet. Set a base domain you own or a
+# .internal name. Keep it simple to start; can be tuned later.
+dns:
+  magic_dns: true
+  base_domain: tailnet.example
+  nameservers:
+    global:
+      - 1.1.1.1
+      - 9.9.9.9
+
+log:
+  level: info
+  format: text
