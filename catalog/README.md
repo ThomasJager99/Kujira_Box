@@ -159,6 +159,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Caddy](infra/caddy/) — reverse proxy & web server with zero-config automatic HTTPS and HTTP/3
 - [Keycloak](infra/keycloak/) — identity & access management (OIDC/OAuth2/SAML) for single sign-on
 - [Pocket ID](infra/pocket-id/) — minimal passkey-only OIDC provider for single sign-on
+- [Headscale](infra/headscale/) — self-hosted Tailscale control server for a private WireGuard mesh
 
 ### [Observability](observability/)
 - [Glances](observability/glances/) — live system resource monitor
