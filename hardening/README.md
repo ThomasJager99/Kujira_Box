@@ -93,6 +93,7 @@ lives in the compose file.
 ### 🚨 Runtime Security
 
 - [27 - Falco](runtime-security/27-falco/)
+- [28 - Seccomp](runtime-security/28-seccomp/)
 
 
 ## Using these
