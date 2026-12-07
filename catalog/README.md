@@ -160,6 +160,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Keycloak](infra/keycloak/) — identity & access management (OIDC/OAuth2/SAML) for single sign-on
 - [Pocket ID](infra/pocket-id/) — minimal passkey-only OIDC provider for single sign-on
 - [Headscale](infra/headscale/) — self-hosted Tailscale control server for a private WireGuard mesh
+- [Pangolin](infra/pangolin/) — tunneled reverse proxy; expose home services via a VPS with no inbound ports
 
 ### [Observability](observability/)
 - [Glances](observability/glances/) — live system resource monitor
