@@ -1,0 +1,69 @@
+# Example AppArmor profile for a containerised nginx.
+#
+# Install (on the host):
+#   sudo cp custom-nginx.apparmor /etc/apparmor.d/docker-nginx
+#   sudo apparmor_parser -r -W /etc/apparmor.d/docker-nginx
+#
+# Apply (compose):
+#   security_opt:
+#     - apparmor=docker-nginx
+#
+# Tighten from reality, not guesses: start with `sudo aa-complain
+# /etc/apparmor.d/docker-nginx`, exercise the app, run `sudo aa-logprof` to fold
+# in what it actually used, then `sudo aa-enforce` to make it blocking.
+
+#include <tunables/global>
+
+profile docker-nginx flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # --- Network --------------------------------------------------------------
+  # nginx serves over TCP; allow IPv4/IPv6 TCP+UDP (UDP covers DNS lookups).
+  network inet tcp,
+  network inet udp,
+  network inet6 tcp,
+  network inet6 udp,
+
+  # --- Capabilities ---------------------------------------------------------
+  # Binding :80/:443 and dropping to an unprivileged worker:
+  capability net_bind_service,
+  capability setuid,
+  capability setgid,
+  # Everything else is denied by omission. In particular we do NOT grant
+  # sys_admin, sys_ptrace, dac_override, etc.
+
+  # --- Filesystem: explicit denials ----------------------------------------
+  # Make the OS effectively read-only from inside the container. `wl` = deny
+  # write and deny symlink/hardlink creation.
+  deny /bin/**        wl,
+  deny /sbin/**       wl,
+  deny /usr/**        wl,
+  deny /etc/**        wl,
+  deny /root/**       rwklx,
+  deny /proc/sys/**   wl,
+
+  # Block the usual container-escape probing surfaces outright.
+  deny /proc/kcore    rwklx,
+  deny /sys/kernel/security/** rwklx,
+  deny mount,
+  deny umount,
+  deny ptrace,
+
+  # --- Filesystem: the paths nginx legitimately needs -----------------------
+  # Read its own binary, libs and config.
+  /usr/sbin/nginx       ix,
+  /etc/nginx/**         r,
+  /usr/share/nginx/**   r,
+  /var/www/**           r,
+
+  # Writable scratch/runtime paths (match these to a read_only rootfs + tmpfs,
+  # hardening #04). Keep this list as small as the app truly requires.
+  /var/cache/nginx/**   rw,
+  /var/log/nginx/**     rw,
+  /var/run/**           rw,
+  /run/**               rw,
+  /tmp/**               rw,
+
+  # Standard /proc self access most daemons need.
+  @{PROC}/@{pid}/**     r,
+}
