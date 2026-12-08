@@ -1,0 +1,74 @@
+# Gatus configuration.
+# Copy this file to ./config/config.yaml and edit. Gatus merges every *.yaml
+# in /config, so you can also split endpoints across several files if you like.
+# Full reference: https://github.com/TwiN/gatus
+
+# --- Storage ----------------------------------------------------------------
+# Default is in-memory (history is lost on restart). Use sqlite to persist to
+# the gatus_data volume (mounted at /data in the compose file).
+storage:
+  type: sqlite
+  path: /data/data.db
+
+# --- UI ---------------------------------------------------------------------
+ui:
+  title: "Homelab Status"
+  header: "Homelab Status"
+  # logo: "https://example.com/logo.png"
+
+# --- Alerting ---------------------------------------------------------------
+# ${VAR} is substituted from the environment at load time, so no secrets live
+# in this file. These point at your existing ntfy instance (homelab-tools/ntfy).
+# Leave NTFY_URL blank in .env to disable it.
+alerting:
+  ntfy:
+    url: "${NTFY_URL}"
+    topic: "${NTFY_TOPIC}"
+    token: "${NTFY_TOKEN}"   # omit the line if your topic is public
+    priority: 4
+    default-alert:
+      enabled: true
+      send-on-resolved: true
+      failure-threshold: 3     # alert after 3 consecutive failures
+      success-threshold: 2     # mark resolved after 2 consecutive successes
+
+# --- Endpoints --------------------------------------------------------------
+# Each endpoint is a thing to watch. `conditions` decide pass/fail.
+endpoints:
+  - name: website
+    group: public
+    url: "https://example.com"
+    interval: 1m
+    conditions:
+      - "[STATUS] == 200"
+      - "[RESPONSE_TIME] < 800"
+      - "[CERTIFICATE_EXPIRATION] > 240h"   # warn ~10 days before TLS expiry
+    alerts:
+      - type: ntfy
+
+  - name: internal-api
+    group: homelab
+    url: "https://api.internal.example.com/health"
+    interval: 2m
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == UP"
+    alerts:
+      - type: ntfy
+
+  # ICMP ping check. Requires raw sockets — see the NET_RAW note in the
+  # compose file before enabling this one.
+  # - name: gateway
+  #   group: homelab
+  #   url: "icmp://192.168.1.1"
+  #   interval: 1m
+  #   conditions:
+  #     - "[CONNECTED] == true"
+
+  # TCP port check (no HTTP needed).
+  # - name: postgres
+  #   group: homelab
+  #   url: "tcp://db.internal.example.com:5432"
+  #   interval: 2m
+  #   conditions:
+  #     - "[CONNECTED] == true"
