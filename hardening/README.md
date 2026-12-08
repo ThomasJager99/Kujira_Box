@@ -89,12 +89,11 @@ lives in the compose file.
 - [25 - Kata Containers](sandboxing/25-kata-containers/)
 - [26 - Firecracker](sandboxing/26-firecracker/)
 
-
 ### 🚨 Runtime Security
 
 - [27 - Falco](runtime-security/27-falco/)
 - [28 - Seccomp](runtime-security/28-seccomp/)
-
+- [29 · AppArmor](runtime-security/29-apparmor/)
 
 ## Using these
 
