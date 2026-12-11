@@ -95,6 +95,11 @@ lives in the compose file.
 - [28 - Seccomp](runtime-security/28-seccomp/)
 - [29 · AppArmor](runtime-security/29-apparmor/)
 
+## 🛡️ host-hardening
+
+- [30 - SSH](host-hardening/30-ssh/)
+- [31 - nftables](host-hardening/31-nftables/)
+
 ## Using these
 
 The hardening blocks slot straight into the service stacks in
