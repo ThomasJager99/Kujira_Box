@@ -1,0 +1,64 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  bazarr:
+    image: ${BAZARR_IMAGE:-lscr.io/linuxserver/bazarr}:${BAZARR_VERSION:-latest}
+    container_name: bazarr
+    restart: unless-stopped
+    logging: *default-logging
+
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Etc/UTC}
+
+    # 127.0.0.1 = host-only (reach via your reverse proxy); 0.0.0.0 = on the LAN.
+    # 0.0.0.0 bypasses UFW on a published port — hardening/network-and-access/07.
+    ports:
+      - "${LISTEN_ADDR:-0.0.0.0}:${BAZARR_PORT:-6767}:6767"
+
+    volumes:
+      - bazarr_config:/config
+      # Media libraries. Bazarr WRITES subtitle files (.srt) next to each video,
+      # so these are read-WRITE. The paths MUST match what Radarr/Sonarr see, so
+      # Bazarr can map their file locations to its own — mount the SAME host tree
+      # under the SAME container paths you use for Radarr (/movies) and Sonarr
+      # (/tv). See the hardlink/atomic-move note in the Sonarr/Radarr READMEs.
+      - ${MOVIES_PATH:-./movies}:/movies
+      - ${TV_PATH:-./tv}:/tv
+
+    healthcheck:
+      # LSIO image ships busybox wget.
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:6767/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+    # --- Level 1 hardening (always on) ---------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${BAZARR_MEM_LIMIT:-512m}
+    mem_reservation: ${BAZARR_MEM_RESERVATION:-128m}
+    cpus: ${BAZARR_CPUS:-1.0}
+    pids_limit: ${BAZARR_PIDS_LIMIT:-200}
+
+    networks:
+      - media
+
+    # --- Level 2/3 hardening (opt-in) ----------------------------------------
+    # LSIO images run an s6 init as root and write throughout /config, so
+    # read_only/cap_drop:[ALL] usually need careful testing before enabling.
+    # cap_drop:
+    #   - ALL
+
+networks:
+  media:
+    driver: bridge
+
+volumes:
+  bazarr_config:
