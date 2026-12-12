@@ -1,0 +1,33 @@
+# Vault server configuration.
+# Copy to ./config/vault.hcl and adjust. Mounted read-only at /vault/config.
+# Reference: https://developer.hashicorp.com/vault/docs/configuration
+
+# --- Storage: integrated Raft -------------------------------------------------
+# Raft keeps Vault's encrypted data in the vault_data volume — no external
+# database needed. node_id just has to be unique per node (single node here).
+storage "raft" {
+  path    = "/vault/data"
+  node_id = "vault-1"
+}
+
+# --- Listener -----------------------------------------------------------------
+listener "tcp" {
+  address = "0.0.0.0:8200"
+
+  # tls_disable = 1 is acceptable ONLY when Vault sits behind a reverse proxy
+  # that terminates TLS (Traefik/Caddy) AND is bound to 127.0.0.1. If you ever
+  # expose Vault directly, give it real certs and set tls_disable = 0 with
+  # tls_cert_file / tls_key_file. Never run plaintext Vault on the open LAN.
+  tls_disable = 1
+}
+
+# --- Cluster addresses --------------------------------------------------------
+# These can also be set via the VAULT_API_ADDR / VAULT_CLUSTER_ADDR env vars
+# (the compose file does that). Set api_addr to the address clients reach.
+api_addr     = "http://127.0.0.1:8200"
+cluster_addr = "https://127.0.0.1:8201"
+
+# --- Misc ---------------------------------------------------------------------
+ui            = true
+disable_mlock = false   # false = use mlock (needs the IPC_LOCK cap, granted in compose)
+log_level     = "info"
