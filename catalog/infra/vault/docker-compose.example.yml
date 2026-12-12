@@ -1,0 +1,74 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  vault:
+    image: ${VAULT_IMAGE:-hashicorp/vault}:${VAULT_VERSION:-2.2.2}
+    container_name: vault
+    restart: unless-stopped
+    logging: *default-logging
+
+    # `server` = production mode (persistent, starts SEALED). Do NOT use the
+    # image's dev mode for anything real: it's in-memory, auto-unsealed, and
+    # prints a root token to the logs.
+    command: ["server"]
+
+    # 127.0.0.1 = host-only (reach via your reverse proxy); 0.0.0.0 = on the LAN.
+    # Vault holds every secret you own — strongly prefer 127.0.0.1 + proxy here.
+    ports:
+      - "${LISTEN_ADDR:-127.0.0.1}:${VAULT_PORT:-8200}:8200"
+
+    environment:
+      # Make the in-container `vault` CLI talk to this server by default, so
+      # `docker compose exec vault vault status` just works.
+      VAULT_ADDR: http://127.0.0.1:8200
+      # Override the config's api_addr/cluster_addr without editing the HCL.
+      VAULT_API_ADDR: ${VAULT_API_ADDR:-http://127.0.0.1:8200}
+      VAULT_CLUSTER_ADDR: https://127.0.0.1:8201
+
+    volumes:
+      - ./config:/vault/config:ro   # vault.hcl (read-only: Vault only reads it)
+      - vault_data:/vault/data      # raft integrated storage (the secrets DB)
+      - vault_logs:/vault/logs
+
+    # --- Level 1 hardening (always on) ---------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    # IPC_LOCK lets Vault mlock() its memory so secrets are never swapped to
+    # disk. This is a DELIBERATE, documented capability add (hardening #03) —
+    # the one privilege Vault genuinely needs.
+    cap_add:
+      - IPC_LOCK
+    mem_limit: ${VAULT_MEM_LIMIT:-512m}
+    mem_reservation: ${VAULT_MEM_RESERVATION:-128m}
+    cpus: ${VAULT_CPUS:-1.0}
+    pids_limit: ${VAULT_PIDS_LIMIT:-150}
+
+    healthcheck:
+      # /sys/health returns different HTTP codes per state; the query params
+      # make "sealed" and "uninitialized" count as 200 so a freshly-restarted
+      # (not-yet-unsealed) Vault isn't flagged unhealthy. Image ships busybox wget.
+      test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:8200/v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+
+    networks:
+      - vault
+
+    # --- Level 2/3 hardening (opt-in, test first) ----------------------------
+    # cap_drop:
+    #   - ALL            # then the only cap is the IPC_LOCK added above
+    # read_only: true    # Vault writes only to /vault/data + /vault/logs volumes
+
+networks:
+  vault:
+    driver: bridge
+
+volumes:
+  vault_data:
+  vault_logs:
