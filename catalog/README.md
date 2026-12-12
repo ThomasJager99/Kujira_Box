@@ -163,6 +163,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Pocket ID](infra/pocket-id/) — minimal passkey-only OIDC provider for single sign-on
 - [Headscale](infra/headscale/) — self-hosted Tailscale control server for a private WireGuard mesh
 - [Pangolin](infra/pangolin/) — tunneled reverse proxy; expose home services via a VPS with no inbound ports
+- [Vault](infra/vault/) — secrets manager (Raft storage, starts sealed)
 
 ### [Observability](observability/)
 - [Glances](observability/glances/) — live system resource monitor
