@@ -1,0 +1,72 @@
+## /etc/audit/rules.d/99-hardening.rules
+## A starter audit ruleset for a Docker homelab host.
+## Load with:  sudo augenrules --load   (then: sudo auditctl -l to confirm)
+##
+## Tune to YOUR box: every rule has a -k key so you can grep the one you want
+## with `ausearch -k <key>`. Start with -e 1 (mutable) while tuning, switch the
+## last line to -e 2 (immutable) once you're happy.
+
+## --- Control rules -------------------------------------------------------
+-D                      # delete any existing rules first
+-b 8192                 # kernel audit buffer (raise if `auditctl -s` shows lost>0)
+-f 1                    # on failure: log via printk (use 2=panic only for compliance)
+--backlog_wait_time 60000
+
+## --- Identity & auth -----------------------------------------------------
+-w /etc/passwd          -p wa -k identity
+-w /etc/group           -p wa -k identity
+-w /etc/shadow          -p wa -k identity
+-w /etc/gshadow         -p wa -k identity
+-w /etc/sudoers         -p wa -k scope
+-w /etc/sudoers.d/      -p wa -k scope
+-w /var/log/faillog     -p wa -k logins
+-w /var/log/lastlog     -p wa -k logins
+
+## --- SSH -----------------------------------------------------------------
+-w /etc/ssh/sshd_config   -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd
+-w /root/.ssh/            -p wa -k ssh_keys
+
+## --- Privilege use -------------------------------------------------------
+-w /usr/bin/sudo        -p x -k priv_esc
+-w /bin/su              -p x -k priv_esc
+## Every command run as root (high volume — keep the key tight, drop if noisy):
+-a always,exit -F arch=b64 -S execve -F euid=0 -k rootcmd
+
+## --- Docker / container surface (CIS Docker Benchmark section 1) ----------
+-w /usr/bin/dockerd         -p wa -k docker
+-w /usr/bin/docker          -p wa -k docker
+-w /var/lib/docker          -p wa -k docker
+-w /etc/docker              -p wa -k docker
+-w /lib/systemd/system/docker.service -p wa -k docker
+-w /lib/systemd/system/docker.socket  -p wa -k docker
+-w /etc/default/docker      -p wa -k docker
+-w /etc/docker/daemon.json  -p wa -k docker
+-w /usr/bin/containerd      -p wa -k docker
+-w /usr/bin/runc            -p wa -k docker
+-w /usr/bin/docker-compose  -p wa -k docker
+
+## --- System integrity ----------------------------------------------------
+## Kernel module load/unload (rootkits, drivers)
+-a always,exit -F arch=b64 -S init_module -S finit_module -S delete_module -k modules
+-w /etc/modprobe.d/     -p wa -k modules
+## Time changes (log tampering / cert bypass)
+-a always,exit -F arch=b64 -S adjtimex -S settimeofday -S clock_settime -k time_change
+-w /etc/localtime       -p wa -k time_change
+## Mounts (hiding/exposing filesystems)
+-a always,exit -F arch=b64 -S mount -k mounts
+## Network config
+-w /etc/hosts           -p wa -k network
+-w /etc/network/        -p wa -k network
+-w /etc/nftables.conf   -p wa -k network
+## Cron / scheduled persistence
+-w /etc/crontab         -p wa -k cron
+-w /etc/cron.d/         -p wa -k cron
+-w /var/spool/cron/     -p wa -k cron
+## systemd units (persistence)
+-w /etc/systemd/system/ -p wa -k systemd
+
+## --- Lock it down (put LAST) ---------------------------------------------
+## -e 1 = enabled, rules still changeable (use while tuning)
+## -e 2 = immutable until reboot (tamper-resistant — flip to this when settled)
+-e 1
