@@ -122,6 +122,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Backrest](apps/backrest/) — web UI for restic: scheduled, encrypted, restorable backups (works with Garage/S3)
 - [Grist](apps/grist/) — spreadsheet-database hybrid: typed columns, relations, Python formulas
 - [Outline](apps/outline/) — team wiki / knowledge base (SSO-only)
+- [Bitwarden](apps/bitwarden/) — official self-hosted server ("lite"), the .NET counterpart to Vaultwarden
 
 ### [Media](media/)
 - [Audiobookshelf](media/audiobookshelf/) — audiobook & podcast server
