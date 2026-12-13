@@ -1,0 +1,142 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# ---------------------------------------------------------------------------
+# Bitwarden (official "lite" self-host deployment)
+#
+# This is the OFFICIAL Bitwarden server (the .NET stack behind the Bitwarden
+# cloud), in its single-container "lite" form — formerly "Bitwarden Unified",
+# which left beta and was renamed "lite" in December 2025. The image moved from
+# Docker Hub to GHCR: it is now `ghcr.io/bitwarden/lite`.
+#
+# This is the OFFICIAL counterpart to Vaultwarden (apps/vaultwarden/): same API,
+# same official clients work against both — but this runs Bitwarden's real
+# server code, whereas Vaultwarden is a lightweight Rust re-implementation.
+# "lite" is meant for personal use / home-labs (not business).
+#
+# BEFORE YOU START you MUST generate a free installation ID + key at:
+#     https://bitwarden.com/host/
+# and put them in .env (BW_INSTALLATION_ID / BW_INSTALLATION_KEY). Without them
+# the server will not start.
+#
+# "lite" ships WITHOUT a database — you choose one via BW_DB_PROVIDER. This file
+# uses the simplest option, SQLite (a single file inside the data volume), so
+# the whole thing is one container. Switch to Postgres/MySQL via .env if you
+# want (see the commented db service + notes in .env).
+# ---------------------------------------------------------------------------
+
+services:
+  bitwarden:
+    image: ghcr.io/bitwarden/lite:${BITWARDEN_VERSION:-2026.11.3}
+    container_name: bitwarden
+    restart: unless-stopped
+    logging: *default-logging
+
+    # Password manager = holds ALL your secrets → default to host-only and reach
+    # it through your reverse proxy (TLS there). Set LISTEN_ADDR=0.0.0.0 in .env
+    # only if you deliberately want it on the LAN. Internal HTTP port is 8080.
+    ports:
+      - "${LISTEN_ADDR:-127.0.0.1}:${BITWARDEN_PORT:-8087}:8080"
+      # Uncomment ONLY if you terminate TLS INSIDE the container (BW_ENABLE_SSL
+      # below) instead of at a reverse proxy. Internal HTTPS port is 8443.
+      # - "${LISTEN_ADDR:-127.0.0.1}:${BITWARDEN_HTTPS_PORT:-8443}:8443"
+
+    environment:
+      # --- Required ---------------------------------------------------------
+      BW_DOMAIN: ${BW_DOMAIN:?set the public URL, e.g. https://vault.example.com}
+      BW_DB_PROVIDER: ${BW_DB_PROVIDER:-sqlite}
+      BW_INSTALLATION_ID: ${BW_INSTALLATION_ID:?get it from https://bitwarden.com/host/}
+      BW_INSTALLATION_KEY: ${BW_INSTALLATION_KEY:?get it from https://bitwarden.com/host/}
+
+      # --- SQLite (default) -------------------------------------------------
+      # If BW_DB_FILE is unset, lite creates vault.db under /etc/bitwarden.
+      BW_DB_FILE: ${BW_DB_FILE:-/etc/bitwarden/vault.db}
+
+      # --- External DB (uncomment the db service below + set these) ----------
+      # BW_DB_SERVER:   ${BW_DB_SERVER:-db}
+      # BW_DB_DATABASE: ${BW_DB_DATABASE:-bitwarden_vault}
+      # BW_DB_USERNAME: ${BW_DB_USERNAME:-bitwarden}
+      # BW_DB_PASSWORD: ${BW_DB_PASSWORD}
+
+      # --- TLS: terminate at your reverse proxy (recommended) → leave off.
+      #     To let the container do TLS instead, flip BW_ENABLE_SSL=true and
+      #     mount ssl.crt / ssl.key into /etc/bitwarden (see .env), then publish
+      #     8443 above. With SSL on and no cert files, a self-signed cert is made.
+      BW_ENABLE_SSL: ${BW_ENABLE_SSL:-false}
+
+      # --- Optional (SMTP for invites/password-hints, admin panel, etc.) -----
+      globalSettings__mail__smtp__host: ${SMTP_HOST:-}
+      globalSettings__mail__smtp__port: ${SMTP_PORT:-587}
+      globalSettings__mail__smtp__ssl: ${SMTP_SSL:-false}
+      globalSettings__mail__smtp__username: ${SMTP_USERNAME:-}
+      globalSettings__mail__smtp__password: ${SMTP_PASSWORD:-}
+      globalSettings__mail__replyToEmail: ${SMTP_FROM:-}
+      globalSettings__disableUserRegistration: ${DISABLE_SIGNUPS:-true}
+      adminSettings__admins: ${ADMIN_EMAILS:-}
+
+    volumes:
+      - bitwarden_data:/etc/bitwarden
+
+    # The lite image bundles nginx + the .NET services. It ships curl, so we
+    # check the API liveness endpoint. If a future image drops curl, swap to
+    # wget or remove this block (restart policy still covers hard crashes).
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/alive"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+    # --- Level-1 hardening (always on) ------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${BITWARDEN_MEM_LIMIT:-1g}
+    mem_reservation: ${BITWARDEN_MEM_RESERVATION:-512m}
+    cpus: ${BITWARDEN_CPUS:-2.0}
+    pids_limit: ${BITWARDEN_PIDS_LIMIT:-512}
+    # Level 2/3 (cap_drop ALL, read_only) are NOT offered here: the lite image
+    # runs a supervisor + nginx + multiple .NET services as root internally and
+    # writes across the fs, so a blanket read_only / cap_drop breaks it. Shrink
+    # blast radius other ways: host-only bind + reverse proxy + host firewall.
+
+    networks:
+      - bitwarden
+
+  # --- OPTIONAL external database -----------------------------------------
+  # SQLite (above) is fine for a personal/home-lab vault. Use this only if you
+  # set BW_DB_PROVIDER=mysql (or mariadb) and the BW_DB_* vars above.
+  # db:
+  #   image: mariadb:11
+  #   container_name: bitwarden_db
+  #   restart: unless-stopped
+  #   logging: *default-logging
+  #   environment:
+  #     MARIADB_USER: ${BW_DB_USERNAME:-bitwarden}
+  #     MARIADB_PASSWORD: ${BW_DB_PASSWORD:?set a strong db password}
+  #     MARIADB_DATABASE: ${BW_DB_DATABASE:-bitwarden_vault}
+  #     MARIADB_RANDOM_ROOT_PASSWORD: "true"
+  #   volumes:
+  #     - bitwarden_db:/var/lib/mysql
+  #   healthcheck:
+  #     test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+  #     interval: 15s
+  #     timeout: 5s
+  #     retries: 5
+  #   security_opt:
+  #     - no-new-privileges:true
+  #   mem_limit: 512m
+  #   networks:
+  #     - backend
+
+networks:
+  bitwarden:
+    driver: bridge
+  # backend:
+  #   internal: true   # DB has no reason to reach the internet
+
+volumes:
+  bitwarden_data:
+  # bitwarden_db:
