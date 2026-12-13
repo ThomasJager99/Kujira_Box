@@ -100,6 +100,7 @@ lives in the compose file.
 - [30 - SSH](host-hardening/30-ssh/)
 - [31 - nftables](host-hardening/31-nftables/)
 - [32 - kernel sysctl](host-hardening/32-kernel-sysctl/)
+- [33 - auditd](host-hardening/33-auditd/)
 
 ## Using these
 
