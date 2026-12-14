@@ -101,6 +101,7 @@ lives in the compose file.
 - [31 - nftables](host-hardening/31-nftables/)
 - [32 - kernel sysctl](host-hardening/32-kernel-sysctl/)
 - [33 - auditd](host-hardening/33-auditd/)
+- [34 - CIS docker-bench](host-hardening/34-docker-bench/)
 
 ## Using these
 
