@@ -1,0 +1,91 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# ---------------------------------------------------------------------------
+# Jaeger v2 — distributed tracing backend (all-in-one)
+#
+# Jaeger collects, stores and visualizes TRACES: the end-to-end path of a
+# request as it hops across services (which hop was slow, where it errored).
+# Apps send spans via OpenTelemetry (OTLP) and you explore them in the Jaeger UI.
+#
+# This is the "all-in-one" image: collector + query + UI in one container —
+# the standard single-node / dev / home-lab deployment.
+#
+# Jaeger v2 is built on the OpenTelemetry Collector. The image is published on
+# the project's own registry (cr.jaegertracing.io). The legacy v1 image
+# `jaegertracing/all-in-one` is stale (stuck at 1.76.0) — v2 is this one.
+#
+# !! STORAGE IS IN-MEMORY BY DEFAULT !! Traces are lost on restart and capped by
+# RAM. That's fine for a demo/home-lab. For persistence (Badger local file /
+# Elasticsearch / Cassandra) you mount a v2 config.yaml — see the README.
+# ---------------------------------------------------------------------------
+
+services:
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:${JAEGER_VERSION:-2.23.0}
+    container_name: jaeger
+    restart: unless-stopped
+    logging: *default-logging
+
+    ports:
+      # --- Jaeger UI (NO AUTH by default) → keep host-only, front with a proxy.
+      - "${LISTEN_ADDR:-127.0.0.1}:${JAEGER_UI_PORT:-16686}:16686"
+      # --- OTLP receivers: where your apps SEND traces. Apps on THIS compose
+      #     network reach jaeger by name (otel exporter → http://jaeger:4318)
+      #     and don't need these published. Publish them only for apps on the
+      #     LAN / other hosts. Default 0.0.0.0 so those can reach it.
+      - "${OTLP_ADDR:-0.0.0.0}:${OTLP_GRPC_PORT:-4317}:4317"   # OTLP gRPC
+      - "${OTLP_ADDR:-0.0.0.0}:${OTLP_HTTP_PORT:-4318}:4318"   # OTLP HTTP (/v1/traces)
+      # --- Optional legacy / compat receivers (uncomment if you need them):
+      # - "${OTLP_ADDR:-0.0.0.0}:5778:5778"   # remote sampling config (/sampling)
+      # - "${OTLP_ADDR:-0.0.0.0}:9411:9411"   # Zipkin (/api/v2/spans)
+
+    # --- Persistence (optional). Default = in-memory (no mount). To persist,
+    #     provide a v2 config.yaml (e.g. Badger file storage) and uncomment:
+    # command: ["--config", "/jaeger/config.yaml"]
+    # volumes:
+    #   - ./config/config.yaml:/jaeger/config.yaml:ro
+    #   - jaeger_data:/badger          # match the path in your config.yaml
+
+    # No in-container healthcheck: the v2 image is a minimal Go binary and does
+    # NOT ship curl/wget or expose a health port by default (like our distroless
+    # Keycloak/Headscale/Gatus). Watch the UI (:16686) externally via Gatus /
+    # Uptime Kuma; restart policy covers hard crashes.
+
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+
+    # --- Level-1 hardening (always on) ------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    # In-memory storage grows with trace volume — cap it. If you see OOM kills,
+    # either raise this or move to persistent storage (which spills to disk).
+    mem_limit: ${JAEGER_MEM_LIMIT:-1g}
+    mem_reservation: ${JAEGER_MEM_RESERVATION:-256m}
+    cpus: ${JAEGER_CPUS:-1.5}
+    pids_limit: ${JAEGER_PIDS_LIMIT:-256}
+
+    # --- Level 3 (commented): great fit WHILE storage is in-memory (binary
+    #     writes nothing to disk). cap_drop ALL + read_only; give /tmp back.
+    #     If you switch to Badger persistence, read_only needs the data volume
+    #     to stay writable — adjust then.
+    # cap_drop:
+    #   - ALL
+    # read_only: true
+    # tmpfs:
+    #   - /tmp
+
+    networks:
+      - tracing
+
+networks:
+  # Shared network your instrumented apps join to send traces to `jaeger`.
+  tracing:
+    driver: bridge
+    name: ${TRACING_NETWORK:-tracing}
+
+# volumes:
+#   jaeger_data:
