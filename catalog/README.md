@@ -176,6 +176,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Speedtest Tracker](observability/speedtest-tracker/) — scheduled internet speed tests with a history dashboard
 - [Healthchecks](observability/healthchecks/) — cron & backup monitoring (dead-man's switch): alerts when a job stops checking in
 - [Gatus](observability/gatus/) — health dashboard & status page (uptime + alerting)
+- [Jaeger](observability/jaeger/) — distributed tracing backend (OpenTelemetry/OTLP, the traces pillar)
 
 ### [Databases](databases/)
 - [MySQL](databases/mysql/) — MySQL/MariaDB instance for development & learning
