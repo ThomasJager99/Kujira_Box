@@ -1,0 +1,42 @@
+# /etc/lynis/custom.prof
+# Layers ON TOP of the shipped default.prof — never edit default.prof itself.
+# Purpose: curate Lynis so each re-audit is signal, not noise. Every skip below
+# should have a comment saying WHY, so the warning list stays meaningful.
+
+# --- Run behaviour --------------------------------------------------------
+# Don't pause for [ENTER] between sections (good for cron / scripted runs).
+quick=yes
+
+# Keep the report + log around for diffing between runs.
+# (defaults: /var/log/lynis.log and /var/log/lynis-report.dat)
+
+# --- Skipped tests (deliberate, with reasons) -----------------------------
+# Syntax: skip-test=LYNIS-ID[:details]. Look an ID up with its name in the log.
+
+# Example: SSH is only reachable over our WireGuard/Headscale mesh (#30), so the
+# "SSH on a well-known/public port" style warnings are moot here.
+# skip-test=SSH-7408:TCPKeepAlive
+
+# Example: single-user home-lab box — no need for a legal login banner.
+# skip-test=BANN-7126
+# skip-test=BANN-7130
+
+# Example: we use nftables directly (#31), not the tool Lynis probes for.
+# skip-test=FIRE-4512
+
+# --- Expectations / thresholds --------------------------------------------
+# Warn if these aren't the hardened values we set in #30 (SSH) — uncomment to
+# make Lynis enforce our baseline rather than just suggest it.
+# (Lynis reads sshd config itself; keep these as documentation of intent.)
+
+# Treat the machine as a server (affects some test relevance).
+# machine-role=server
+
+# --- Plugins --------------------------------------------------------------
+# Enable extra plugin checks if installed (e.g. the Docker plugin overlaps with
+# #34 docker-bench — fine to run both).
+# plugindir=/usr/share/lynis/plugins
+
+# --- Notes ----------------------------------------------------------------
+# After acting on a suggestion you are NOT taking, add its skip-test here with a
+# comment. Goal: a clean re-audit where every remaining warning is real.
