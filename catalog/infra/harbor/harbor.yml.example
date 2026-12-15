@@ -1,0 +1,101 @@
+# ---------------------------------------------------------------------------
+# Harbor configuration — harbor.yml
+#
+# THIS is the file you actually edit. Harbor is NOT deployed from a hand-written
+# docker-compose: you download Harbor's installer, edit THIS file, then run
+#   sudo ./prepare        # generates the real docker-compose.yml + configs
+#   sudo ./install.sh --with-trivy
+# (the included docker-compose.example.yml is a READABLE reference only.)
+#
+# Structure matches Harbor v2.16.0. Change every credential before use.
+# ---------------------------------------------------------------------------
+
+# The hostname clients and the UI use. NOT 127.0.0.1/localhost — use the real
+# IP or DNS name (e.g. registry.lan or reg.example.com).
+hostname: registry.example.com
+
+# HTTP. If https is enabled below, this port just redirects to https.
+http:
+  port: 80
+
+# HTTPS — STRONGLY recommended. `docker push/pull` refuses plain HTTP unless the
+# client adds the host to daemon.json "insecure-registries". Point these at a
+# cert for `hostname` (your reverse-proxy CA, mkcert, or Let's Encrypt).
+https:
+  port: 443
+  certificate: /data/cert/harbor.crt
+  private_key: /data/cert/harbor.key
+  # strong_ssl_ciphers: false
+
+# If you terminate TLS at an EXTERNAL reverse proxy (Traefik/NPM/Caddy), comment
+# the https block above, keep http, and set external_url to the public https URL:
+# external_url: https://registry.example.com
+
+# Initial admin password — ONLY applied on the very first install. Change it in
+# the UI afterwards. Username is `admin`.
+harbor_admin_password: __CHANGE_ME_ADMIN__
+
+database:
+  # Password for Harbor's bundled PostgreSQL. Change before any real use.
+  password: __CHANGE_ME_DB__
+  max_idle_conns: 100
+  max_open_conns: 900
+
+# Host directory where Harbor stores EVERYTHING (images, DB, config, logs).
+# This is your main backup target.
+data_volume: /data
+
+# Trivy image vulnerability scanner (install with --with-trivy). Harbor can scan
+# every pushed image for CVEs — ties straight to hardening/supply-chain (#16/#17).
+trivy:
+  ignore_unfixed: false
+  skip_update: false
+  skip_java_db_update: false
+  db_repository: ghcr.io/aquasecurity/trivy-db
+  java_db_repository: ghcr.io/aquasecurity/trivy-java-db
+  offline_scan: false
+  security_check: vuln
+  insecure: false
+  timeout: 5m0s
+
+jobservice:
+  max_job_workers: 10
+  max_job_duration_hours: 24
+  job_loggers:
+    - STD_OUTPUT
+    - FILE
+  logger_sweeper_duration: 1
+
+notification:
+  webhook_job_max_retry: 3
+  webhook_job_http_client_timeout: 3
+
+log:
+  level: info
+  local:
+    rotate_count: 50
+    rotate_size: 200M
+    location: /var/log/harbor
+
+# DO NOT MODIFY — used by the installer/migrator to detect the config version.
+_version: 2.16.0
+
+proxy:
+  http_proxy:
+  https_proxy:
+  no_proxy:
+  components:
+    - core
+    - jobservice
+    - registry
+    - trivy
+
+upload_purging:
+  enabled: true
+  age: 168h
+  interval: 24h
+  dryrun: false
+
+cache:
+  enabled: false
+  expire_hours: 24
