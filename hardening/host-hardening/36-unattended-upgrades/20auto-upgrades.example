@@ -1,0 +1,8 @@
+// /etc/apt/apt.conf.d/20auto-upgrades
+// Controls HOW OFTEN apt's timers run. "1" = daily, "7" = weekly, "0" = disabled.
+// The actual work is driven by apt-daily.timer + apt-daily-upgrade.timer (systemd).
+
+APT::Periodic::Update-Package-Lists "1";     // refresh package lists daily
+APT::Periodic::Download-Upgradeable-Packages "1";
+APT::Periodic::Unattended-Upgrade "1";       // run unattended-upgrades daily
+APT::Periodic::AutocleanInterval "7";        // clear out old .debs weekly
