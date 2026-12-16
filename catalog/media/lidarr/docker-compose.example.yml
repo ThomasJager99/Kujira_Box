@@ -1,0 +1,75 @@
+# Lidarr — music collection manager for the *arr / Servarr stack.
+# Watches for artists/albums you add, finds releases via Prowlarr indexers,
+# hands them to a download client (qBittorrent / SABnzbd), then imports,
+# renames and organises the files into your music library.
+#
+# Single container (LinuxServer.io image). No database service: Lidarr keeps
+# its own SQLite DB inside /config. Pairs with Prowlarr (indexers) + a
+# downloader + Navidrome/Jellyfin (playback).
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  lidarr:
+    image: lscr.io/linuxserver/lidarr:${LIDARR_VERSION:-latest}
+    container_name: lidarr
+    restart: unless-stopped
+    logging: *default-logging
+
+    environment:
+      - PUID=${PUID:-1000}            # host user that owns /config + the media files
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Etc/UTC}
+
+    ports:
+      # 127.0.0.1 = reach only via reverse proxy (recommended; Lidarr has no auth until you set it)
+      # 0.0.0.0   = reachable on the whole LAN (also bypasses UFW — see hardening/07)
+      - "${LISTEN_ADDR:-0.0.0.0}:${LIDARR_PORT:-8686}:8686"
+
+    volumes:
+      - lidarr_config:/config
+      # ---- media + downloads MUST live under ONE parent on the SAME filesystem ----
+      # so imports are instant hardlinks / atomic moves, not slow full copies.
+      # Example host layout:  /srv/media/music  and  /srv/media/downloads
+      - ${MUSIC_PATH:-./music}:/music
+      - ${DOWNLOADS_PATH:-./downloads}:/downloads
+
+    healthcheck:
+      # LSIO image ships busybox wget; /ping needs no API key.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8686/ping || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+    # ---- Level 1 hardening (always on) ----
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${LIDARR_MEM_LIMIT:-1g}
+    mem_reservation: ${LIDARR_MEM_RESERVATION:-256m}
+    cpus: ${LIDARR_CPUS:-1.0}
+    pids_limit: ${LIDARR_PIDS_LIMIT:-200}
+
+    # ---- Level 2/3 hardening (opt-in — TEST before trusting) ----
+    # LinuxServer.io images run an s6-overlay init as root to drop to PUID/PGID,
+    # so read_only / cap_drop:[ALL] break them without give-backs. Shrink the
+    # blast radius with the network + reverse proxy instead. If you want to try:
+    # cap_drop:
+    #   - ALL
+    # cap_add:
+    #   - CHOWN
+    #   - SETUID
+    #   - SETGID
+    #   - DAC_OVERRIDE
+    #   - FOWNER
+    # read_only: true
+    # tmpfs:
+    #   - /run
+    #   - /tmp
+
+volumes:
+  lidarr_config:
