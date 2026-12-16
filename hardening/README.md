@@ -103,6 +103,7 @@ lives in the compose file.
 - [33 - auditd](host-hardening/33-auditd/)
 - [34 - CIS docker-bench](host-hardening/34-docker-bench/)
 - [35 - Lynis](host-hardening/35-lynis/)
+- [36 - Unattended upgrades](host-hardening/36-unattended-upgrades/)
 
 ## Using these
 
