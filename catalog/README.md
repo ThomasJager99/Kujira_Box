@@ -138,6 +138,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Radarr](media/radarr/) — movie collection manager for the *arr stack
 - [Calibre-Web](media/calibre-web/) — web front-end for an existing Calibre e-book library
 - [Bazarr](media/bazarr/) — automatic subtitle download & sync for the *arr stack
+- [Lidarr](media/lidarr/) — music collection manager for the *arr stack (finds, downloads, tags & organises albums)
 
 ### [Infra](infra/)
 - [Dockge](infra/dockge/) — web manager for Docker Compose stacks
