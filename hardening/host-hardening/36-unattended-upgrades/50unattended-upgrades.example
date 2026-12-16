@@ -1,0 +1,43 @@
+// /etc/apt/apt.conf.d/50unattended-upgrades
+// WHAT gets auto-installed and HOW. Conservative homelab starting point:
+// security updates only, Docker pinned, reboot in a quiet window, notify on failure.
+// Validate changes with:  sudo unattended-upgrade --dry-run --debug
+
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+    // Ubuntu Extended Security Maintenance (ignored on Debian / if not enabled):
+    "${distro_id}ESMApps:${distro_codename}-apps-security";
+    "${distro_id}ESM:${distro_codename}-infra-security";
+
+    // Uncomment to ALSO take regular (non-security) updates unattended.
+    // This accepts feature/version bumps automatically — only if you want that:
+    // "${distro_id}:${distro_codename}-updates";
+};
+
+// Never auto-upgrade these — patch them yourself so the Docker daemon
+// doesn't restart (and bounce every container) at an unexpected moment.
+Unattended-Upgrade::Package-Blacklist {
+    "docker-ce";
+    "docker-ce-cli";
+    "containerd.io";
+    // "linux-image-";   // uncomment to control kernel upgrades + reboots manually
+};
+
+// ---- Reboots ----
+// Kernel/glibc patches only take effect after a reboot. Pick ONE policy.
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "false";   // don't reboot if someone is logged in
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";        // quiet window
+
+// ---- Notification (a silent failure is worse than no automation) ----
+// Needs a working MTA. No mail relay? Use an Error-Report-Hook that curls ntfy instead.
+Unattended-Upgrade::Mail "root";
+Unattended-Upgrade::MailReport "on-change";   // "always" | "on-change" | "only-on-error"
+
+// ---- Housekeeping ----
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::MinimalSteps "true";      // apply in small steps so a failure is isolated
+
+// Optional: only download during the day, install at night, etc. — see man apt.conf.
+// Unattended-Upgrade::OnlyOnACPower "false";  // set on laptops
