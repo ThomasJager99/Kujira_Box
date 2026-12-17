@@ -1,0 +1,112 @@
+# PostgreSQL — a standalone, reusable database server for your homelab.
+#
+# This is the "shared database" pattern: one well-tuned, backed-up Postgres
+# instance that MULTIPLE app stacks connect to over a shared Docker network,
+# instead of every app shipping its own throwaway postgres sidecar. Give each
+# app its own role + database inside this one server.
+#
+# Official image (Debian-based). Runs initdb as root once, then drops to the
+# `postgres` user for the server itself.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:${POSTGRES_VERSION:-18}
+    container_name: postgres
+    restart: unless-stopped
+    logging: *default-logging
+
+    environment:
+      # Superuser bootstrapped on FIRST start only (ignored once pgdata exists).
+      - POSTGRES_USER=${POSTGRES_USER:?set in .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set in .env}
+      - POSTGRES_DB=${POSTGRES_DB:-postgres}
+      # Keep the real data in a subdir of the volume so lost+found / mount
+      # artefacts never sit in PGDATA.
+      - PGDATA=/var/lib/postgresql/data/pgdata
+      # Force SCRAM (not md5) for password auth + enable data checksums at initdb.
+      - POSTGRES_INITDB_ARGS=--data-checksums --auth-host=scram-sha-256
+      - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
+      - TZ=${TZ:-Etc/UTC}
+
+    # Server tuning. These are safe starting points for a small homelab host;
+    # size shared_buffers ~25% of the RAM you give the container, effective_cache_size
+    # ~50-75%. Tune with https://pgtune.leopard.in.ua/ then adjust.
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=${PG_MAX_CONNECTIONS:-100}"
+      - "-c"
+      - "shared_buffers=${PG_SHARED_BUFFERS:-256MB}"
+      - "-c"
+      - "effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-768MB}"
+      - "-c"
+      - "work_mem=${PG_WORK_MEM:-16MB}"
+      - "-c"
+      - "maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-128MB}"
+
+    ports:
+      # A database should almost NEVER be on the LAN. Apps on the shared
+      # `database` network reach it as host `postgres` with NO published port.
+      # Publish only if an external tool (pgAdmin on your laptop, a migration)
+      # genuinely needs it — and then keep it host-only:
+      #   127.0.0.1 = host-only   |   0.0.0.0 = whole LAN (also bypasses UFW, hardening/07)
+      - "${LISTEN_ADDR:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
+
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Optional: SQL/sh scripts here run ONCE on an empty data dir (create extra
+      # roles/DBs for your apps). Ignored once the volume is initialised.
+      # - ./initdb.d:/docker-entrypoint-initdb.d:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    networks:
+      - database
+
+    # ---- Level 1 hardening (always on) ----
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
+    mem_reservation: ${POSTGRES_MEM_RESERVATION:-256m}
+    cpus: ${POSTGRES_CPUS:-2.0}
+    pids_limit: ${POSTGRES_PIDS_LIMIT:-200}
+
+    # ---- Level 2 hardening (opt-in) ----
+    # Postgres needs a few caps back because initdb/startup chowns as root.
+    # Test on an EMPTY volume first (initdb is the fussy part).
+    # cap_drop:
+    #   - ALL
+    # cap_add:
+    #   - CHOWN
+    #   - DAC_OVERRIDE
+    #   - FOWNER
+    #   - SETGID
+    #   - SETUID
+    # read_only is NOT practical here — Postgres writes all over its data dir;
+    # the named volume already contains the writes. Leave read_only off.
+
+networks:
+  database:
+    # Shared network other app stacks join to reach this DB by name.
+    # Create once:  docker network create database
+    # Then in each app's compose:
+    #   networks: [database]
+    #   networks: { database: { external: true } }
+    name: database
+    # Flip to external: true once created, so `docker compose down` won't remove it:
+    # external: true
+    internal: ${DB_NET_INTERNAL:-false}   # set true if NOTHING here needs egress
+
+volumes:
+  pgdata:
