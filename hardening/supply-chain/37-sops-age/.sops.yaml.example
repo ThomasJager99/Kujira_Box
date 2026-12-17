@@ -1,0 +1,22 @@
+# .sops.yaml  — commit this at your repo root.
+# Creation rules: when you `sops <file>`, SOPS matches the path against these
+# rules (first match wins) to decide the recipients and what to encrypt.
+#
+# Replace the age1... recipients with your OWN public keys (age-keygen prints them).
+# List several recipients to let more than one key (you + a CI key + a teammate)
+# decrypt the same file.
+
+creation_rules:
+  # Encrypted secrets files live next to the stacks that use them.
+  - path_regex: \.enc\.(yaml|yml|json|env)$
+    age: >-
+      age1exampleyourpublickeyhere0000000000000000000000000000000,
+      age1exampleCIpublickeyhere00000000000000000000000000000000
+
+    # Encrypt ONLY value-bearing keys; leave structural keys readable so diffs
+    # stay meaningful. This regex encrypts anything that looks like a secret.
+    encrypted_regex: "^(data|stringData|password|passwd|secret|token|key|apikey|api_key|.*_KEY|.*_SECRET|.*_TOKEN|.*_PASSWORD)$"
+
+  # Example of a stricter per-directory rule (narrower recipient set):
+  # - path_regex: secrets/prod/.*\.enc\.yaml$
+  #   age: age1prodonlykeyhere00000000000000000000000000000000000000
