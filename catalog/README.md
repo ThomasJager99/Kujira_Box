@@ -184,4 +184,4 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [MySQL](databases/mysql/) — MySQL/MariaDB instance for development & learning
 - [MySQL (prod)](databases/mysql_prod/) — production MySQL/MariaDB instance
 - [Nginx + MySQL + Redis](databases/nginx_mysql_redis/) — bundled backend stack (proxy + database + cache)
-
+- [PostgreSQL](databases/postgresql/) — standalone shared database server (tuned, SCRAM auth, data checksums, one DB for many apps)
