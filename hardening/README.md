@@ -81,6 +81,7 @@ lives in the compose file.
 - [21 - Verifying & signing images with cosign](supply-chain/21-cosign/)
 - [22 - Build provenance & SLSA](supply-chain/22-build-provenance/)
 - [23 - Image Forensics (history & dive)](supply-chain/23-docker-history-dive/)
+- [37 - SOPS + age](supply-chain/37-sops-age/)
 
 ### 🧪 Sandboxing
 
