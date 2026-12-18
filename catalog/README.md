@@ -123,6 +123,7 @@ otherwise identical: just swap `docker compose` → `docker-compose` in the step
 - [Grist](apps/grist/) — spreadsheet-database hybrid: typed columns, relations, Python formulas
 - [Outline](apps/outline/) — team wiki / knowledge base (SSO-only)
 - [Bitwarden](apps/bitwarden/) — official self-hosted server ("lite"), the .NET counterpart to Vaultwarden
+- [Karakeep](apps/karakeep/) — AI bookmark manager (crawl, snapshot, full-text search, auto-tag) — ex-Hoarder
 
 ### [Media](media/)
 - [Audiobookshelf](media/audiobookshelf/) — audiobook & podcast server
