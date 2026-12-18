@@ -1,0 +1,124 @@
+# CAPSTONE — a hardened reference stack (web app + PostgreSQL + Redis + proxy).
+# Not a specific app: a SHAPE that shows entries 01-37 applied together.
+# Every meaningful line is tagged with the hardening entry it comes from.
+#
+# Secrets come from an encrypted source (SOPS+age, entry 37) decrypted at deploy,
+# NOT from plaintext here. `${VAR:?}` fails fast if one is missing (entry 14).
+
+x-logging: &default-logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+# Level-1 defaults every service inherits (entries 03 + 05).
+x-hardened: &hardened
+  restart: unless-stopped
+  logging: *default-logging
+  security_opt:
+    - no-new-privileges:true          # 03 — no setuid escalation
+  mem_reservation: 128m               # 05 — availability
+  pids_limit: 200                     # 05 — anti fork-bomb
+
+services:
+  # ---- The only public face: reverse proxy + TLS (07 + 09) ----
+  proxy:
+    <<: *hardened
+    image: caddy:2.11.9-alpine@sha256:__pin_the_digest__   # 15 trusted + 20 pin-by-digest
+    container_name: proxy
+    ports:
+      - "${LISTEN_ADDR:-0.0.0.0}:443:443"   # 07 — the ONLY published port; everything else is internal
+      - "${LISTEN_ADDR:-0.0.0.0}:80:80"
+    cap_drop: [ALL]                   # 03 — L2
+    cap_add: [NET_BIND_SERVICE]       # 03 — needs only this to bind :80/:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data              # certs — back this up
+    mem_limit: 256m
+    networks: [edge, frontend]
+
+  # ---- The application (02 + 03 + 04) ----
+  app:
+    <<: *hardened
+    image: example/app:1.2.3@sha256:__pin_the_digest__     # 15 + 20
+    container_name: app
+    user: "10001:10001"               # 02 — non-root
+    environment:
+      - DATABASE_URL=postgres://app:${DB_PASSWORD:?}@db:5432/app   # 14/37
+      - REDIS_URL=redis://cache:6379
+    cap_drop: [ALL]                   # 03 — L2; a typical web app needs NO caps back
+    # read_only: true                 # 04 — L3: enable if the app is stateless
+    # tmpfs: [/tmp, /run]             # 04 — scratch when read_only
+    # security_opt:                   # 28/29 — L3: your tightened profile
+    #   - seccomp=./seccomp-app.json
+    #   - apparmor=app-profile
+    # runtime: runsc                  # 19/24 — L3: micro-VM if this runs untrusted input
+    mem_limit: 512m
+    depends_on:
+      db: { condition: service_healthy }
+      cache: { condition: service_started }
+    networks: [frontend, backend]     # frontend to be proxied + egress; backend to reach db/cache
+
+  # ---- PostgreSQL: data tier, no internet (05 + 06) ----
+  db:
+    <<: *hardened
+    image: postgres:18@sha256:__pin_the_digest__           # 15 + 20
+    container_name: db
+    environment:
+      - POSTGRES_USER=app
+      - POSTGRES_PASSWORD=${DB_PASSWORD:?}                 # 14/37
+      - POSTGRES_DB=app
+      - POSTGRES_INITDB_ARGS=--data-checksums --auth-host=scram-sha-256
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    cap_drop: [ALL]                   # 03 — L2
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]  # initdb needs these
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 1g
+    networks: [backend]               # 06 — backend is internal:true; DB has NO egress
+
+  # ---- Redis: cache, stateless-ish, strongest profile (04 + 06) ----
+  cache:
+    <<: *hardened
+    image: redis:7-alpine@sha256:__pin_the_digest__        # 15 + 20
+    container_name: cache
+    command: ["redis-server", "--save", "", "--appendonly", "no"]   # pure cache
+    cap_drop: [ALL]                   # 03 — L2
+    read_only: true                   # 04 — Redis with no persistence writes nothing
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    networks: [backend]               # 06 — no egress
+
+  # ---- Docker-socket proxy: filtered API for a monitoring sidecar (08) ----
+  # The raw /var/run/docker.sock NEVER touches app/db. A read-only-ish API is
+  # exposed only to whatever needs it, over an isolated network.
+  socket-proxy:
+    <<: *hardened
+    image: tecnativa/docker-socket-proxy:0.3.0@sha256:__pin_the_digest__   # 15 + 20
+    container_name: socket-proxy
+    environment:
+      - CONTAINERS=1                  # 08 — allow listing containers...
+      - IMAGES=1
+      - POST=0                        # 08 — ...but DENY all write/create calls
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/run]
+    mem_limit: 64m
+    networks: [socket]                # 06 — its own isolated network; nothing else on it except the consumer
+
+networks:
+  edge:                               # public ingress ↔ proxy only
+  frontend:                           # proxy ↔ app (+ app egress)
+  backend:
+    internal: true                    # 06 — data tier: no gateway, no internet
+  socket:
+    internal: true                    # 08 — Docker API consumers only
+
+volumes:
+  caddy_data:
+  pgdata:
