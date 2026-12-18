@@ -1,0 +1,118 @@
+# Karakeep (formerly Hoarder) — a self-hosted "bookmark everything" app with AI.
+# Save links, notes and images; it crawls each page (full-text + a cached snapshot
+# via a headless Chrome), indexes it in Meilisearch, and auto-tags with an LLM
+# (optional: OpenAI, or a local Ollama — no cloud needed).
+#
+# Three containers: web (the app) + chrome (headless crawler) + meilisearch (search).
+# Structure verified against the upstream docker/docker-compose.yml.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  web:
+    image: ghcr.io/karakeep-app/karakeep:${KARAKEEP_VERSION:-0.36.0}
+    container_name: karakeep
+    restart: unless-stopped
+    logging: *default-logging
+
+    environment:
+      - DATA_DIR=/data                       # DON'T CHANGE — fixed inside the image
+      - MEILI_ADDR=http://meilisearch:7700
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY:?set in .env}
+      - BROWSER_WEB_URL=http://chrome:9222
+      - NEXTAUTH_URL=${NEXTAUTH_URL:?set in .env}      # exact public URL
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:?set in .env}
+      - NEXTAUTH_URL_INTERNAL=http://localhost:3000
+      - DISABLE_SIGNUPS=${DISABLE_SIGNUPS:-false}      # set true after you create your account
+      # ---- Optional AI auto-tagging (pick ONE, or leave both off) ----
+      # - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # - OLLAMA_BASE_URL=${OLLAMA_BASE_URL}           # e.g. http://host.docker.internal:11434
+      # - INFERENCE_TEXT_MODEL=${INFERENCE_TEXT_MODEL:-llama3.1}
+      # - INFERENCE_IMAGE_MODEL=${INFERENCE_IMAGE_MODEL:-llava}
+
+    ports:
+      # 127.0.0.1 = reach via reverse proxy (recommended). 0.0.0.0 = whole LAN (bypasses UFW, hardening/07)
+      - "${LISTEN_ADDR:-0.0.0.0}:${KARAKEEP_PORT:-3000}:3000"
+
+    volumes:
+      - karakeep_data:/data
+
+    depends_on:
+      meilisearch:
+        condition: service_started
+      chrome:
+        condition: service_started
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+    networks:
+      - frontend      # egress: crawl pages + reach the AI provider
+      - backend       # talk to meilisearch
+
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${KARAKEEP_MEM_LIMIT:-1g}
+    mem_reservation: 256m
+    cpus: ${KARAKEEP_CPUS:-1.5}
+    pids_limit: 200
+
+  chrome:
+    image: ghcr.io/karakeep-app/karakeep-chrome:${CHROME_VERSION:-release}
+    container_name: karakeep-chrome
+    restart: unless-stopped
+    logging: *default-logging
+    init: true
+    command:
+      - --disable-gpu
+      - --disable-dev-shm-usage
+      - --hide-scrollbars
+      - --disable-blink-features=AutomationControlled
+      - --window-size=1440,900
+    # No published ports: only `web` reaches it at chrome:9222 on the internal side.
+    networks:
+      - frontend      # Chrome fetches the external pages you bookmark
+      - backend       # reachable by web
+    security_opt:
+      - no-new-privileges:true
+    # Chrome needs a big /dev/shm; --disable-dev-shm-usage above lets this stay modest.
+    shm_size: ${CHROME_SHM_SIZE:-512m}
+    mem_limit: ${CHROME_MEM_LIMIT:-1g}
+    mem_reservation: 256m
+    pids_limit: 512
+
+  meilisearch:
+    image: getmeili/meilisearch:${MEILI_VERSION:-v1.55.0}
+    container_name: karakeep-meilisearch
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      - MEILI_NO_ANALYTICS=true
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY:?set in .env}
+    volumes:
+      - karakeep_meili:/meili_data
+    # No published ports: only `web` talks to it. Backend-only, no egress.
+    networks:
+      - backend
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${MEILI_MEM_LIMIT:-1g}
+    mem_reservation: 256m
+    pids_limit: 200
+
+networks:
+  frontend:
+  backend:
+    internal: true    # no gateway/egress for the DB/search tier (hardening/06)
+
+volumes:
+  karakeep_data:
+  karakeep_meili:
