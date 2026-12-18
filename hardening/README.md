@@ -60,6 +60,7 @@ lives in the compose file.
 - [05 - Resource limits](container-isolation/05-resource-limits/)
 - [12 - Rootless Docker](container-isolation/12-rootless-docker/)
 - [13 - Podman](container-isolation/13-podman/)
+- [38 - Capstone](38-capstone/)
 
 ### 🌐 Network & access
 
